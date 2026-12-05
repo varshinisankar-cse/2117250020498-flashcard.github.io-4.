@@ -1,0 +1,508 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>AR Concept Cards</title>
+
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+
+    body {
+      overflow: hidden;
+      background: #000;
+    }
+
+    #status-bar {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      max-width: 90vw;
+      text-align: center;
+      background: rgba(15,23,42,.88);
+      color: #f8fafc;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      border: 1px solid rgba(148,163,184,.3);
+      pointer-events: none;
+    }
+
+    #program-side-btn {
+      position: fixed;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 25;
+      background: linear-gradient(135deg,#1e293b,#0f172a);
+      color: #38bdf8;
+      border: 1.5px solid #38bdf8;
+      border-radius: 12px;
+      padding: 12px 14px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 8px 24px #0007;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    #program-side-btn .sub {
+      font-size: 10px;
+      color: #94a3b8;
+      font-weight: 500;
+    }
+
+    #info-panel {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(92vw,440px);
+      max-height: 62vh;
+      overflow-y: auto;
+      z-index: 30;
+      background: rgba(15,23,42,.96);
+      color: #f1f5f9;
+      border: 1px solid rgba(56,189,248,.5);
+      border-radius: 16px;
+      padding: 16px 18px;
+      box-shadow: 0 12px 32px #0009;
+      display: none;
+    }
+
+    #info-panel.visible {
+      display: block;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid #94a3b833;
+      padding-bottom: 9px;
+    }
+
+    .panel-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #38bdf8;
+    }
+
+    .close-btn {
+      flex: 0 0 28px;
+      background: #94a3b833;
+      border: 0;
+      color: #fff;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    .summary-text {
+      font-size: 13px;
+      line-height: 1.55;
+      color: #cbd5e1;
+      margin: 10px 0 12px;
+    }
+
+    #book-section-nav {
+      display: none;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 0 0 12px;
+    }
+
+    #book-section-nav button {
+      flex: 1 1 30%;
+      min-width: 90px;
+      padding: 9px 6px;
+      border-radius: 8px;
+      border: 1px solid #0ea5e9;
+      background: #0f172a;
+      color: #bae6fd;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    #book-section-nav button.active {
+      background: #0369a1;
+      color: #fff;
+    }
+
+    .question-card {
+      background: #1e293bd9;
+      border: 1px solid #94a3b833;
+      border-radius: 10px;
+      padding: 11px 12px;
+      margin-bottom: 10px;
+    }
+
+    .q-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 9px;
+      color: #f8fafc;
+      line-height: 1.45;
+    }
+
+    .opt-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      margin-bottom: 6px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .opt-btn.correct {
+      background: #064e3b;
+      border-color: #10b981;
+      color: #a7f3d0;
+    }
+
+    .opt-btn.wrong {
+      background: #7f1d1d;
+      border-color: #ef4444;
+      color: #fecaca;
+    }
+
+    .answer-feedback {
+      font-size: 12px;
+      color: #bae6fd;
+      margin-top: 5px;
+    }
+
+    #ar-drag-hint {
+      display: none;
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      color: white;
+      background: #0f172acc;
+      padding: 8px 13px;
+      border-radius: 20px;
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    a-scene {
+      touch-action: none;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="status-bar">
+    Point camera at Atomic Habits, Car, or Program
+  </div>
+
+  <div id="ar-drag-hint">Drag to rotate the 3D car</div>
+
+  <button id="program-side-btn" type="button">
+    <span>Program Quiz</span>
+    <span class="sub">Tap if sheet won't lock</span>
+  </button>
+
+  <div id="info-panel">
+    <div class="panel-header">
+      <span class="panel-title" id="panel-title"></span>
+      <button class="close-btn" id="close-panel-btn" type="button">✕</button>
+    </div>
+
+    <div id="book-section-nav">
+      <button type="button" data-section="graph">1% Growth</button>
+      <button type="button" data-section="laws">Four Laws</button>
+      <button type="button" data-section="loop">Habit Loop</button>
+    </div>
+
+    <div id="panel-body"></div>
+  </div>
+
+  <a-scene
+    mindar-image="imageTargetSrc: ./targets.mind; maxTrack: 1; uiScanning: yes; filterMinCF: 0.0001; filterBeta: 0.001;"
+    color-space="sRGB"
+    renderer="colorManagement: true; physicallyCorrectLights: true"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false">
+
+    <a-assets>
+      <a-asset-item
+        id="vintageCar"
+        src="./models/vintage-classic-car.glb">
+      </a-asset-item>
+    </a-assets>
+
+    <a-camera
+      position="0 0 0"
+      look-controls="enabled: false">
+    </a-camera>
+
+    <a-light
+      type="ambient"
+      color="#ffffff"
+      intensity="1.1">
+    </a-light>
+
+    <a-light
+      type="directional"
+      color="#ffffff"
+      intensity="1.4"
+      position="1 2 3">
+    </a-light>
+
+    <!-- TARGET 0: ATOMIC HABITS -->
+
+    <a-entity
+      id="target-book"
+      mindar-image-target="targetIndex: 0">
+
+      <a-entity id="book-display" visible="false">
+
+        <!-- 1% GROWTH GRAPH -->
+
+        <a-entity
+          id="book-3d-graph"
+          position="0 -0.12 0.08"
+          rotation="-8 0 0">
+
+          <a-box position="0 -0.22 0"
+            width="1.15" height="0.035" depth="0.42"
+            color="#0f172a"></a-box>
+
+          <a-box position="-0.49 0.13 0"
+            width="0.025" height="0.72" depth="0.025"
+            color="#e2e8f0"></a-box>
+
+          <a-box position="0 -0.21 0"
+            width="1.02" height="0.025" depth="0.025"
+            color="#e2e8f0"></a-box>
+
+          <a-box position="-0.38 -0.15 0"
+            width="0.075" height="0.10" depth="0.08"
+            color="#0284c7"></a-box>
+
+          <a-box position="-0.25 -0.12 0"
+            width="0.075" height="0.16" depth="0.08"
+            color="#0ea5e9"></a-box>
+
+          <a-box position="-0.12 -0.07 0"
+            width="0.075" height="0.26" depth="0.08"
+            color="#38bdf8"></a-box>
+
+          <a-box position="0.01 0.00 0"
+            width="0.075" height="0.40" depth="0.08"
+            color="#22d3ee"></a-box>
+
+          <a-box position="0.14 0.09 0"
+            width="0.075" height="0.58" depth="0.08"
+            color="#10b981"></a-box>
+
+          <a-box position="0.27 0.20 0"
+            width="0.075" height="0.80" depth="0.08"
+            color="#34d399"></a-box>
+
+          <a-box position="0.40 0.33 0"
+            width="0.075" height="1.06" depth="0.08"
+            color="#f59e0b"
+            emissive="#d97706"
+            emissive-intensity="0.35">
+          </a-box>
+
+          <a-entity position="0 0.68 0.12">
+            <a-plane width="1.02" height="0.17"
+              color="#0f172a"></a-plane>
+            <a-text value="1% BETTER EVERY DAY"
+              align="center" color="#38bdf8"
+              width="1.8" position="0 0 0.01">
+            </a-text>
+          </a-entity>
+
+          <a-entity position="0.28 0.49 0.13">
+            <a-plane width="0.52" height="0.12"
+              color="#064e3b"></a-plane>
+            <a-text value="37.78x in a year"
+              align="center" color="#ffffff"
+              width="1.15" position="0 0 0.01">
+            </a-text>
+          </a-entity>
+
+        </a-entity>
+
+        <!-- FOUR LAWS -->
+
+        <a-entity
+          id="book-four-laws"
+          visible="false"
+          position="0 -0.05 0.08"
+          rotation="-8 0 0">
+
+          <a-box position="0 -0.18 0"
+            width="1.18" height="0.035" depth="0.42"
+            color="#0f172a"></a-box>
+
+          <a-text value="THE FOUR LAWS"
+            align="center" color="#38bdf8"
+            width="1.7" position="0 0.48 0.03">
+          </a-text>
+
+          <a-box position="-0.39 0.19 0.02"
+            width="0.34" height="0.38" depth="0.10"
+            color="#2563eb"></a-box>
+
+          <a-box position="-0.13 0.19 0.02"
+            width="0.34" height="0.38" depth="0.10"
+            color="#7c3aed"></a-box>
+
+          <a-box position="0.13 0.19 0.02"
+            width="0.34" height="0.38" depth="0.10"
+            color="#059669"></a-box>
+
+          <a-box position="0.39 0.19 0.02"
+            width="0.34" height="0.38" depth="0.10"
+            color="#d97706"></a-box>
+
+          <a-text value="1" align="center" color="#fff"
+            width="2" position="-0.39 0.19 0.09"></a-text>
+
+          <a-text value="2" align="center" color="#fff"
+            width="2" position="-0.13 0.19 0.09"></a-text>
+
+          <a-text value="3" align="center" color="#fff"
+            width="2" position="0.13 0.19 0.09"></a-text>
+
+          <a-text value="4" align="center" color="#fff"
+            width="2" position="0.39 0.19 0.09"></a-text>
+
+          <a-text value="OBVIOUS" align="center" color="#fff"
+            width="0.8" position="-0.39 -0.10 0.09"></a-text>
+
+          <a-text value="ATTRACTIVE" align="center" color="#fff"
+            width="0.8" position="-0.13 -0.10 0.09"></a-text>
+
+          <a-text value="EASY" align="center" color="#fff"
+            width="0.8" position="0.13 -0.10 0.09"></a-text>
+
+          <a-text value="SATISFYING" align="center" color="#fff"
+            width="0.8" position="0.39 -0.10 0.09"></a-text>
+
+        </a-entity>
+
+        <!-- HABIT LOOP -->
+
+        <a-entity
+          id="book-habit-loop"
+          visible="false"
+          position="0 -0.02 0.08"
+          rotation="-8 0 0">
+
+          <a-text value="THE HABIT LOOP"
+            align="center" color="#38bdf8"
+            width="1.7" position="0 0.53 0.03">
+          </a-text>
+
+          <a-box position="-0.36 0.18 0"
+            width="0.40" height="0.25" depth="0.09"
+            color="#2563eb"></a-box>
+
+          <a-box position="0.36 0.18 0"
+            width="0.40" height="0.25" depth="0.09"
+            color="#7c3aed"></a-box>
+
+          <a-box position="0.36 -0.22 0"
+            width="0.40" height="0.25" depth="0.09"
+            color="#059669"></a-box>
+
+          <a-box position="-0.36 -0.22 0"
+            width="0.40" height="0.25" depth="0.09"
+            color="#d97706"></a-box>
+
+          <a-text value="CUE" align="center" color="#fff"
+            width="1" position="-0.36 0.18 0.06"></a-text>
+
+          <a-text value="CRAVING" align="center" color="#fff"
+            width="1" position="0.36 0.18 0.06"></a-text>
+
+          <a-text value="RESPONSE" align="center" color="#fff"
+            width="1" position="0.36 -0.22 0.06"></a-text>
+
+          <a-text value="REWARD" align="center" color="#fff"
+            width="1" position="-0.36 -0.22 0.06"></a-text>
+
+          <a-text value="Cue  >  Craving  >  Response  >  Reward"
+            align="center" color="#e2e8f0"
+            width="1.55" position="0 -0.53 0.03">
+          </a-text>
+
+        </a-entity>
+
+      </a-entity>
+    </a-entity>
+
+    <!-- TARGET 1: VINTAGE CAR -->
+
+    <a-entity
+      id="target-car"
+      mindar-image-target="targetIndex: 1">
+
+      <a-entity
+        id="car-display"
+        visible="false"
+        position="0 0 0">
+
+        <a-entity
+          id="car-rotation-root"
+          rotation="0 0 0">
+
+          <a-entity
+            id="car-model"
+            gltf-model="#vintageCar"
+            position="0 -0.12 0.05"
+            rotation="0 0 0"
+            scale="0.45 0.45 0.45">
+          </a-entity>
+
+        </a-entity>
+      </a-entity>
+    </a-entity>
+
+    <!-- TARGET 2: JAVA PROGRAM SHEET -->
+
+    <a-entity
+      id="target-program"
+      mindar-image-target="targetIndex: 2">
+    </a-entity>
+
+  </a-scene>
+
+  <script src="./app.js"></script>
+
+</body>
+</html>
